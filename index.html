@@ -1577,11 +1577,11 @@ function renderHomeNews(){
     items.push({icon:'📷', txt:'사진첩에 「'+(ph.title||'새 사진')+'」을 올렸어요', when:whenLabel(ph.date), tab:'photos'});
   }
   if(state.guestbook.length){
-    var g = state.guestbook[0];
+    var g = state.guestbook.slice().sort(function(a,b){ return (b.created||0)-(a.created||0); })[0];
     items.push({icon:'📝', txt:(g.name||'손님')+' 님이 방명록을 남겼어요', when:whenLabel(new Date(g.created||Date.now()).toISOString().slice(0,10)), tab:'guestbook'});
   }
   if(state.ilchon.length){
-    var ic = state.ilchon[state.ilchon.length-1];
+    var ic = state.ilchon.slice().sort(function(a,b){ return (b.created||0)-(a.created||0); })[0];
     items.push({icon:'💬', txt:(ic.name||'일촌')+' 님의 일촌평이 도착했어요', when:whenLabel(new Date(ic.created||Date.now()).toISOString().slice(0,10)), tab:'home'});
   }
   var mood = MOODS.filter(function(m){ return m.k === state.mood; })[0] || MOODS[1];
