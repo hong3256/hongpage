@@ -773,31 +773,79 @@ function api(action, payload, opts){
   var body = {};
   if(payload){ for(var k in payload){ if(payload[k] !== undefined) body[k] = payload[k]; } }
   body.action = action;
+  if(!body.reqId) body.reqId = uid();
   if(Server.pin && body.pin === undefined) body.pin = Server.pin;
   var ms = (opts && opts.timeout) || 30000;
+  var bodyStr = JSON.stringify(body);
   var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, ms) : null;
+
+  function networkError(err){
+    var e = new Error(err && err.name === 'AbortError'
+      ? '서버 응답이 너무 늦어요. 잠시 뒤 다시 해 주세요.'
+      : '구글 시트 서버에 연결하지 못했어요.');
+    e.network = (err && err.name !== 'AbortError');
+    return e;
+  }
+
   return fetch(url, {
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify(body),
+    body: bodyStr,
     redirect:'follow',
     signal: ctrl ? ctrl.signal : undefined
-  }).then(function(r){
-    if(!r.ok) throw new Error('서버가 ' + r.status + ' 로 응답했어요.');
+  }).catch(function(err){ throw networkError(err); }).then(function(r){
+    if(timer){ clearTimeout(timer); timer = null; }
+    if(!r.ok){
+      var e = new Error('서버가 ' + r.status + ' 로 응답했어요.');
+      e.serverError = true; e.network = true;
+      throw e;
+    }
     return r.text();
-  }, function(err){
-    if(timer){ clearTimeout(timer); timer = null; }
-    if(err && err.name === 'AbortError') throw new Error('서버 응답이 너무 늦어요. 잠시 뒤 다시 해 주세요.');
-    throw new Error('구글 시트 서버에 연결하지 못했어요.');
   }).then(function(txt){
-    if(timer){ clearTimeout(timer); timer = null; }
     var j;
     try{ j = JSON.parse(txt); }
-    catch(e){ throw new Error('서버 응답을 읽지 못했어요. 배포 주소를 확인해 주세요.'); }
+    catch(e){ var pe = new Error('서버 응답을 읽지 못했어요. 배포 주소를 확인해 주세요.'); pe.network = true; throw pe; }
     if(!j || j.ok === false) throw new Error((j && j.error) || '서버에서 오류가 났어요.');
     return (j.data === undefined) ? j : j.data;
+  }).catch(function(err){
+    /* 브라우저가 응답을 막는 환경(CORS·네트워크): 쓰기는 한 번 더 보내고(중복 방지 reqId),
+       상태는 JSONP로 다시 받아 온다. 읽기는 JSONP만 쓴다. */
+    if(!err || !err.network || err.serverError) throw err;
+    if(!SERVER_WRITE_ACTIONS[action]){
+      var readParams = { action: action };
+      if(body.pin) readParams.pin = body.pin;
+      if(action === 'bootstrap') readParams.hit = 0;   /* POST가 이미 셌을 수 있어 방문자 수 중복 방지 */
+      return jsonp(readParams).then(function(snap){
+        if(action === 'verifyAdmin') return { admin: !!(snap && snap.admin !== undefined ? snap.admin : snap.isAdmin) };
+        return snap || {};
+      });
+    }
+    return silentWrite(url, bodyStr).then(function(){
+      return jsonp({ action:'bootstrap', hit: 0 });
+    }).then(function(snap){
+      if(action === 'saveProfile') return { profile: snap && snap.profile };
+      if(action === 'saveMood') return { mood: snap && snap.mood };
+      if(action === 'saveMiniroom') return { miniroom: snap && snap.miniroom };
+      return snap || {};
+    });
   });
+}
+
+var SERVER_WRITE_ACTIONS = {
+  addIlchon:1, deleteIlchon:1, addGuestbook:1, replyGuestbook:1, deleteGuestbook:1,
+  saveDiary:1, deleteDiary:1, addPhoto:1, deletePhoto:1, likePhoto:1, commentPhoto:1,
+  saveProfile:1, saveMood:1, saveMiniroom:1, addMusic:1, deleteMusic:1
+};
+
+/* 응답을 읽지 않고 전송만 하는 보조 통로 (no-cors) */
+function silentWrite(url, bodyStr){
+  try{
+    return fetch(url, {
+      method:'POST', mode:'no-cors', redirect:'follow',
+      headers:{'Content-Type':'text/plain;charset=utf-8'}, body: bodyStr
+    }).catch(function(){}).then(function(){ return true; });
+  }catch(e){ return Promise.resolve(true); }
 }
 
 /* fetch가 막히는 환경을 위한 JSONP 보조 통로(읽기 전용) */
