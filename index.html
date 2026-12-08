@@ -370,7 +370,7 @@ body.is-admin .prop{cursor:grab}
       <div class="brand-ico" aria-hidden="true">🏠</div>
       <div class="brand-txt">
         <h1>진홍 님의 미니홈피 <span class="spark">✦</span> hongpage</h1>
-        <p id="headerStatus">이것저것 만들고 피클볼 치는 진홍의 작은 공간 🏓</p>
+        <p id="headerStatus">피클볼 한 게임, 코드 한 줄, 커피 한 잔 ☕</p>
       </div>
     </div>
     <div class="top-right">
@@ -405,7 +405,7 @@ body.is-admin .prop{cursor:grab}
         <img id="sideAvatar" class="avatar" alt="진홍의 픽셀 아바타" src="">
         <div class="mini-meta">
           <div class="pname" id="sideName">진홍 <span class="dot-on" title="온라인"></span></div>
-          <p class="pstatus" id="sideStatus">피클볼 한 게임, 코드 한 줄, 커피 한 잔 ☕</p>
+          <p class="pstatus" id="sideStatus">이것저것 만들고 피클볼 치는 진홍의 작은 공간 🏓</p>
         </div>
       </div>
       <div class="mood-head"><span>TODAY IS...</span><span id="moodNow" aria-hidden="true">😊</span></div>
@@ -976,6 +976,7 @@ var state = {
   photos:[],
   diaries:[],
   bgm:{index:0, volume:55, custom:[]},
+  tempTracks:[],
   cal:{y: today.getFullYear(), m: today.getMonth()+1},
   selDate: TODAY,
   gbIcon:'🐥',
@@ -1190,6 +1191,9 @@ var Player = {
     state.bgm.custom.forEach(function(c, i){
       base.push({id:'custom-'+i, title:c.name, emoji:'🎧', desc:'내가 추가한 곡', color:'linear-gradient(135deg,#efe6ff,#ffe8f2)', custom:true, src:c.src});
     });
+    state.tempTracks.forEach(function(c, i){
+      base.push({id:'temp-'+i, title:c.name, emoji:'🎧', desc:'이번 접속에서만 재생', color:'linear-gradient(135deg,#e6f7ff,#eef7e6)', custom:true, temp:true, src:c.src});
+    });
     return base;
   },
   index: function(){
@@ -1263,8 +1267,8 @@ function renderProfile(){
   var dot = document.createElement('span');
   dot.className = 'dot-on'; dot.title = '온라인';
   $('#sideName').appendChild(dot);
-  $('#sideStatus').textContent = p.status || '';
-  $('#headerStatus').textContent = p.intro || '';
+  $('#sideStatus').textContent = p.intro || '';
+  $('#headerStatus').textContent = p.status || '';
   $('#pName').textContent = p.nick || '';
   $('#pStatus').textContent = p.status || '';
   $('#pAbout').textContent = p.about || '';
@@ -1564,11 +1568,14 @@ function renderJukebox(){
     + '<span class="np-badge">'+(Player.playing?'재생 중 ♪':'일시정지')+'</span>';
   $('#trackList').innerHTML = list.map(function(t, i){
     var isCur = i === Player.index();
+    var persistedEnd = BGM_TRACKS.length + state.bgm.custom.length;
+    var delIdx = i < persistedEnd ? (i - BGM_TRACKS.length) : (i - persistedEnd);
+    var isTemp = i >= persistedEnd;
     return '<li class="track'+(isCur?' current':'')+'">'
       + '<button type="button" class="t-play" data-action="track-play" data-track="'+i+'" aria-label="'+esc(t.title)+' 재생">'+(isCur&&Player.playing?ICON_PAUSE:ICON_PLAY)+'</button>'
       + '<div class="t-cover" style="background:'+(t.color||'#eef6fc')+'" aria-hidden="true">'+(t.emoji||'🎵')+'</div>'
-      + '<div class="t-info"><b>'+esc(t.title)+'</b><span>'+esc(t.custom?'내가 추가한 곡':(t.desc||'직접 합성한 연주곡')+(t.bpm?' · '+t.bpm+' BPM':''))+'</span></div>'
-      + (t.custom ? '<button type="button" class="t-del" data-action="custom-del" data-idx="'+(i-BGM_TRACKS.length)+'" aria-label="곡 삭제">✕</button>' : '<span class="t-loop">LOOP</span>')
+      + '<div class="t-info"><b>'+esc(t.title)+'</b><span>'+esc(t.custom?(t.temp?'이번 접속에서만 재생':(t.desc||'내가 추가한 곡')):(t.desc||'직접 합성한 연주곡')+(t.bpm?' · '+t.bpm+' BPM':''))+'</span></div>'
+      + (t.custom ? '<button type="button" class="t-del" data-action="custom-del" data-idx="'+delIdx+'" data-temp="'+(isTemp?'1':'0')+'" aria-label="곡 삭제">✕</button>' : '<span class="t-loop">LOOP</span>')
       + '</li>';
   }).join('');
 }
@@ -1872,6 +1879,29 @@ function bind(){
     if(Player.playing){ Player.go(1); }
   });
 
+  $('#songFile').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0];
+    if(!f) return;
+    var nm = (f.name || '내 음악').replace(/\.[^.]+$/, '').slice(0, 60) || '내 음악';
+    if(f.size <= 2.5 * 1024 * 1024){
+      var r = new FileReader();
+      r.onload = function(){
+        state.bgm.custom.push({name:nm, src:String(r.result)});
+        if(!save(KEYS.bgm, state.bgm)){ state.bgm.custom.pop(); renderJukebox(); return; }
+        renderJukebox();
+        toast('내 음악을 주크박스에 추가했어요 🎧', 'ok');
+      };
+      r.onerror = function(){ toast('음악 파일을 읽지 못했어요.', 'warn'); };
+      r.readAsDataURL(f);
+    } else {
+      var url = URL.createObjectURL(f);
+      state.tempTracks.push({name:nm, src:url});
+      renderJukebox();
+      toast('큰 파일은 이번 접속에서만 재생돼요. 계속 쓰려면 오디오 URL로 추가해 주세요.', 'warn');
+    }
+    e.target.value = '';
+  });
+
   /* 사진 업로드 */
   $('#photoFile').addEventListener('change', function(e){
     var f = e.target.files && e.target.files[0];
@@ -1981,11 +2011,14 @@ function handleAction(el, e){
   }
   if(act === 'custom-del'){
     var ci = +el.getAttribute('data-idx');
-    var removed = state.bgm.custom.splice(ci, 1);
-    if(state.bgm.index >= BGM_TRACKS.length + state.bgm.custom.length){
-      state.bgm.index = 0; Player.pause();
-    }
-    save(KEYS.bgm, state.bgm);
+    var isTempTrack = el.getAttribute('data-temp') === '1';
+    var arr = isTempTrack ? state.tempTracks : state.bgm.custom;
+    var wasCurrent = Player.index() === (isTempTrack ? BGM_TRACKS.length + state.bgm.custom.length + ci : BGM_TRACKS.length + ci);
+    var removed = arr.splice(ci, 1);
+    var total = BGM_TRACKS.length + state.bgm.custom.length + state.tempTracks.length;
+    if(state.bgm.index >= total) state.bgm.index = 0;
+    if(wasCurrent){ Player.pause(); }
+    if(!isTempTrack) save(KEYS.bgm, state.bgm);
     renderJukebox(); renderPlayer();
     toast('곡을 지웠어요' + (removed && removed[0] ? ' (' + removed[0].name + ')' : '') + '.');
     return;
