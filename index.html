@@ -356,6 +356,21 @@ body.is-admin .prop{cursor:grab}
   .calendar{max-width:100%}
   .day{height:40px;min-height:40px;font-size:11px}
 }
+/* ============ 서버 상태 ============ */
+.server-badge{font-size:10px;font-weight:700;border-radius:8px;padding:4px 7px;text-align:center;border:1px dashed #cdddea;background:#f6fbfe;color:#7b90a3;line-height:1.4}
+.server-badge.on{background:#eefaf4;border-color:#a9dcc6;color:#3f7d68}
+.server-badge.err{background:#fff4f4;border-color:#eeb3b3;color:#b45a5a}
+.server-badge.loading{background:#fff9e9;border-color:#ecd9a2;color:#96773a}
+.hint.ok{color:#3f7d68}
+.hint.err{color:#b45a5a}
+.server-box{margin-top:12px;padding:11px;border:2px dashed #cfe2ef;border-radius:12px;background:#f8fcff;display:grid;gap:7px}
+.server-box>b{font-size:11.5px;color:#4c7093}
+.server-box input{font-size:11px}
+.server-box details{font-size:11px;color:#6c849a}
+.server-box ol{margin:6px 0 0;padding-left:18px;line-height:1.75}
+.server-box summary{cursor:pointer;font-weight:700;color:#5b86a8}
+.server-box .form-row{margin-top:0}
+
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
 }
@@ -369,7 +384,7 @@ body.is-admin .prop{cursor:grab}
     <div class="brand">
       <div class="brand-ico" aria-hidden="true">🏠</div>
       <div class="brand-txt">
-        <h1>진홍 님의 미니홈피 <span class="spark">✦</span> hongpage</h1>
+        <h1><span id="brandName">진홍 님의 미니홈피</span> <span class="spark">✦</span> hongpage</h1>
         <p id="headerStatus">피클볼 한 게임, 코드 한 줄, 커피 한 잔 ☕</p>
       </div>
     </div>
@@ -427,8 +442,9 @@ body.is-admin .prop{cursor:grab}
       <div class="side-title">🔐 관리자</div>
       <button type="button" class="btn wide" id="adminBtn" data-action="admin-open">관리자 로그인</button>
       <div class="admin-badge" id="adminBadge" hidden style="font-size:10.5px;color:#3f7d68;background:#eefaf4;border:1px dashed #a9dcc6;border-radius:8px;padding:5px 7px;margin-top:6px;text-align:center">관리자로 접속 중이에요</div>
+      <div class="server-badge off" id="serverBadge" style="margin-top:6px">📴 브라우저 저장 모드</div>
       <button type="button" class="btn wide ghost" data-action="settings-open">⚙️ 설정 · 백업</button>
-      <p class="side-note">글·사진·미니룸은 이 브라우저에만 저장돼요.</p>
+      <p class="side-note" id="sideNote">글·사진·미니룸은 이 브라우저에만 저장돼요.</p>
     </div>
   </aside>
 
@@ -594,8 +610,7 @@ body.is-admin .prop{cursor:grab}
           </div>
           <div class="custom-row">
             <label class="btn tiny ghost filebtn" style="cursor:pointer">🎧 내 MP3 파일 추가<input type="file" id="songFile" accept="audio/*" hidden></label>
-            <span class="hint" id="songHint">작은 파일은 저장되고, 큰 파일은 이번 접속에서만 재생돼요.</span>
-          </div>
+            <span class="hint" id="songHint">작은 파일은 저장되고, 큰 파일은 이번 접속에서만 재생돼요.</span>          </div>
         </div>
       </div>
     </section>
@@ -612,7 +627,7 @@ body.is-admin .prop{cursor:grab}
   </nav>
 </div>
 
-<div class="foot">hongpage v1 · 싸이월드 감성 미니홈피 · 데이터는 이 브라우저(localStorage)에만 저장됩니다 ✦</div>
+<div class="foot" id="footNote">hongpage v1 · 싸이월드 감성 미니홈피 · 데이터는 이 브라우저(localStorage)에만 저장됩니다 ✦</div>
 
 <!-- ================= 모달: 관리자 ================= -->
 <div class="modal" id="modalAdmin" hidden>
@@ -638,11 +653,31 @@ body.is-admin .prop{cursor:grab}
 <div class="modal" id="modalSettings" hidden>
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal-head"><b id="settingsTitle">⚙️ 설정 · 백업</b><button type="button" class="x" data-action="modal-close" data-modal="modalSettings" aria-label="닫기">✕</button></div>
-    <p class="modal-desc">작성한 글·사진·미니룸·BGM 목록은 이 브라우저에만 저장돼요. JSON으로 백업해 두면 다른 기기에서도 그대로 복원할 수 있어요.</p>
+    <p class="modal-desc" id="settingsDesc">작성한 글·사진·미니룸·BGM 목록은 이 브라우저에만 저장돼요. JSON으로 백업해 두면 다른 기기에서도 그대로 복원할 수 있어요.</p>
     <button type="button" class="btn wide" data-action="export-json">📤 JSON으로 내보내기</button>
     <label class="btn wide ghost filebtn" style="cursor:pointer">📥 JSON 가져오기<input type="file" id="importFile" accept="application/json,.json" hidden></label>
     <button type="button" class="btn wide danger" data-action="reset-all">🗑️ 처음 상태로 되돌리기</button>
     <p class="hint" id="storageHint"></p>
+    <div class="server-box">
+      <b>☁️ 구글 시트 서버 연결</b>
+      <p class="hint">주소를 저장하면 글·사진·음악이 구글 스프레드시트에 저장되고 모든 방문자가 같은 내용을 봐요. 비우면 이 브라우저에만 저장됩니다.</p>
+      <input type="text" id="serverUrlInput" placeholder="https://script.google.com/macros/s/.../exec" aria-label="구글 시트 서버 URL" autocomplete="off" spellcheck="false">
+      <div class="form-row">
+        <button type="button" class="btn tiny pink" data-action="server-save">저장하고 연결</button>
+        <button type="button" class="btn tiny ghost" data-action="server-test">연결 확인</button>
+        <button type="button" class="btn tiny ghost" data-action="server-clear">연결 해제</button>
+      </div>
+      <p class="hint" id="serverStatus">연결 안 됨 — 이 브라우저에만 저장돼요.</p>
+      <details>
+        <summary>서버 설치 방법 보기</summary>
+        <ol>
+          <li>script.google.com에서 새 프로젝트를 만들고 <b>Code.gs</b>를 붙여 넣어요.</li>
+          <li>편집기에서 함수 <b>setup</b>을 한 번 실행하고 권한을 허용해요.</li>
+          <li>배포 → 새 배포 → 웹 앱 (실행: 나, 액세스: 모든 사용자)로 배포해요.</li>
+          <li>나온 <b>/exec</b> 주소를 위 칸에 넣고 「저장하고 연결」을 눌러요.</li>
+        </ol>
+      </details>
+    </div>
   </div>
 </div>
 
@@ -713,6 +748,239 @@ function save(k, v){
     toast('저장 공간이 가득 찼어요. 사진 크기를 줄이거나 설정에서 백업 후 정리해 주세요.', 'warn');
     return false;
   }
+}
+
+/* ================= 서버 모드 (구글 시트 + Apps Script) =================
+   DEFAULT_SCRIPT_URL 에 배포한 웹 앱 주소(.../exec)를 넣거나,
+   ⚙️ 설정 · 백업 에서 주소를 저장하면 서버 모드로 동작합니다.
+   주소가 없으면 예전처럼 이 브라우저(localStorage)에만 저장됩니다.      */
+var DEFAULT_SCRIPT_URL = '';
+var SERVER_KEY = 'hongpage_v1_server';
+var LIKED_KEY = 'hongpage_v1_liked';
+
+var Server = { url:'', on:false, pin:'', status:'off', lastError:'', lastSync:0 };
+
+function serverUrl(){
+  var u = '';
+  try{ u = localStorage.getItem(SERVER_KEY) || ''; }catch(e){ u = ''; }
+  return String(u || DEFAULT_SCRIPT_URL || '').trim();
+}
+function looksLikeExec(u){ return /^https:\/\/[^\s]+\/(exec|dev)(\?|$)/i.test(String(u || '').trim()); }
+
+function api(action, payload, opts){
+  var url = Server.url || serverUrl();
+  if(!url) return Promise.reject(new Error('서버 주소가 설정되지 않았어요.'));
+  var body = {};
+  if(payload){ for(var k in payload){ if(payload[k] !== undefined) body[k] = payload[k]; } }
+  body.action = action;
+  if(Server.pin && body.pin === undefined) body.pin = Server.pin;
+  var ms = (opts && opts.timeout) || 30000;
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, ms) : null;
+  return fetch(url, {
+    method:'POST',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify(body),
+    redirect:'follow',
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function(r){
+    if(!r.ok) throw new Error('서버가 ' + r.status + ' 로 응답했어요.');
+    return r.text();
+  }, function(err){
+    if(timer){ clearTimeout(timer); timer = null; }
+    if(err && err.name === 'AbortError') throw new Error('서버 응답이 너무 늦어요. 잠시 뒤 다시 해 주세요.');
+    throw new Error('구글 시트 서버에 연결하지 못했어요.');
+  }).then(function(txt){
+    if(timer){ clearTimeout(timer); timer = null; }
+    var j;
+    try{ j = JSON.parse(txt); }
+    catch(e){ throw new Error('서버 응답을 읽지 못했어요. 배포 주소를 확인해 주세요.'); }
+    if(!j || j.ok === false) throw new Error((j && j.error) || '서버에서 오류가 났어요.');
+    return (j.data === undefined) ? j : j.data;
+  });
+}
+
+/* fetch가 막히는 환경을 위한 JSONP 보조 통로(읽기 전용) */
+function jsonp(params, timeoutMs){
+  var url = Server.url || serverUrl();
+  if(!url) return Promise.reject(new Error('서버 주소가 설정되지 않았어요.'));
+  return new Promise(function(resolve, reject){
+    var cb = 'hpJsonp' + Date.now().toString(36) + Math.floor(Math.random()*10000);
+    var s = document.createElement('script');
+    var done = false;
+    function cleanup(){
+      clearTimeout(timer);
+      try{ delete window[cb]; }catch(e){ window[cb] = undefined; }
+      if(s.parentNode) s.parentNode.removeChild(s);
+    }
+    var timer = setTimeout(function(){ if(done) return; done = true; cleanup(); reject(new Error('서버 응답이 너무 늦어요.')); }, timeoutMs || 15000);
+    window[cb] = function(j){
+      if(done) return; done = true; cleanup();
+      if(!j || j.ok === false){ reject(new Error((j && j.error) || '서버에서 오류가 났어요.')); return; }
+      resolve((j.data === undefined) ? j : j.data);
+    };
+    var q = [];
+    var all = {};
+    for(var k in params){ all[k] = params[k]; }
+    if(Server.pin && all.pin === undefined) all.pin = Server.pin;
+    for(var k2 in all){ if(all[k2] !== undefined && all[k2] !== null) q.push(encodeURIComponent(k2) + '=' + encodeURIComponent(all[k2])); }
+    q.push('callback=' + cb);
+    s.onerror = function(){ if(done) return; done = true; cleanup(); reject(new Error('구글 시트 서버에 연결하지 못했어요.')); };
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + q.join('&');
+    document.head.appendChild(s);
+  });
+}
+
+/* ---- 좋아요 표시는 방문자 브라우저에만 기록 ---- */
+function likedMap(){
+  var m = load(LIKED_KEY, null);
+  return (m && typeof m === 'object') ? m : {};
+}
+function setLiked(id, on){
+  var m = likedMap();
+  if(on) m[id] = 1; else delete m[id];
+  try{ localStorage.setItem(LIKED_KEY, JSON.stringify(m)); }catch(e){}
+}
+
+/* ---- 서버 응답 → 화면 데이터 ---- */
+function normalizeProfile(p){
+  p = p || {};
+  return {
+    nick: p.nick || '진홍', status: p.status || '', intro: p.intro || '', about: p.about || '',
+    avatar: p.avatar || '', interests: Array.isArray(p.interests) ? p.interests : []
+  };
+}
+function normalizeGuestbook(g){
+  var created = g.created || Date.now();
+  return {
+    id: g.id, name: g.name || '손님', icon: g.icon || '🐥', text: g.text || '',
+    secret: !!g.secret, locked: !!g.locked,
+    reply: g.reply ? { text: g.reply.text || '', created: g.reply.created || 0 } : null,
+    created: created
+  };
+}
+function normalizeDiary(d){
+  var created = d.created || Date.now();
+  return {
+    id: d.id, date: d.date || TODAY, title: d.title || '', weather: d.weather || '☀️',
+    mood: d.mood || '😊', body: (d.body !== undefined ? d.body : (d.content || '')),
+    secret: !!d.secret, locked: !!d.locked, created: created, updated: d.updated || created
+  };
+}
+function normalizePhoto(p){
+  var created = p.created || Date.now();
+  var likes = likedMap();
+  return {
+    id: p.id, title: p.title || '', desc: p.desc || '', src: p.src || '', srcFallback: p.srcFallback || '',
+    date: p.date || new Date(created).toISOString().slice(0,10),
+    likes: p.likes || 0, liked: !!likes[p.id], comments: Array.isArray(p.comments) ? p.comments : [],
+    created: created
+  };
+}
+
+function showCounts(c){
+  if(!c) return;
+  if($('#todayCount')) $('#todayCount').textContent = c.today || 0;
+  if($('#totalCount')) $('#totalCount').textContent = c.total || 0;
+}
+
+function applySnapshot(d){
+  if(!d || typeof d !== 'object') return;
+  if(d.title){
+    document.title = d.title + ' ✦ hongpage';
+    if($('#brandName')) $('#brandName').textContent = d.title;
+  }
+  if(d.profile){ state.profile = normalizeProfile(d.profile); save(KEYS.profile, state.profile); }
+  if(d.mood){ state.mood = String(d.mood); save(KEYS.mood, state.mood); }
+  if(d.miniroom && d.miniroom.props){ state.room = { theme: d.miniroom.theme || 'warm', props: d.miniroom.props }; save(KEYS.room, state.room); }
+  if(Array.isArray(d.ilchon)){ state.ilchon = d.ilchon; save(KEYS.ilchon, state.ilchon); }
+  if(Array.isArray(d.guestbook)){ state.guestbook = d.guestbook.map(normalizeGuestbook); save(KEYS.guestbook, state.guestbook); }
+  if(Array.isArray(d.diaries)){ state.diaries = d.diaries.map(normalizeDiary); save(KEYS.diaries, state.diaries); }
+  if(Array.isArray(d.photos)){ state.photos = d.photos.map(normalizePhoto); save(KEYS.photos, state.photos); }
+  if(Array.isArray(d.music)){
+    state.bgm = {
+      index: state.bgm.index || 0, volume: typeof state.bgm.volume === 'number' ? state.bgm.volume : 55,
+      custom: d.music.map(function(m){ return { id: m.id, name: m.name || '내 음악', src: m.src, desc: m.artist || '' }; })
+    };
+    save(KEYS.bgm, state.bgm);
+  }
+  if(d.counts){
+    showCounts(d.counts);
+    save(KEYS.visits, { date: d.counts.date || TODAY, today: d.counts.today || 0, total: d.counts.total || 0 });
+  }
+  Server.lastSync = Date.now();
+}
+
+function serverFail(err){
+  var msg = (err && err.message) ? err.message : '서버와 연결하지 못했어요.';
+  Server.lastError = msg;
+  toast(msg, 'warn');
+  updateServerUI();
+}
+
+function serverBootstrap(hit){
+  Server.status = 'loading';
+  updateServerUI();
+  var params = { action:'bootstrap' };
+  if(hit) params.hit = 1;
+  return api('bootstrap', params).catch(function(first){
+    return jsonp(params).catch(function(){ throw first; });
+  }).then(function(d){
+    applySnapshot(d);
+    Server.on = true; Server.status = 'on'; Server.lastError = '';
+    updateServerUI();
+    renderAll(); fillProfileEditor(); renderGbIcons(); resetDiaryEditor();
+    return d;
+  });
+}
+
+function updateServerUI(){
+  var on = !!Server.on || Server.status === 'loading';
+  var badge = $('#serverBadge');
+  if(badge){
+    badge.hidden = false;
+    if(Server.status === 'loading'){ badge.textContent = '🔄 서버 연결 중…'; badge.className = 'server-badge loading'; }
+    else if(Server.status === 'on' && Server.on){ badge.textContent = '☁️ 구글 시트 서버 연결됨'; badge.className = 'server-badge on'; }
+    else if(Server.status === 'error'){ badge.textContent = '⚠️ 서버 연결 실패 · 브라우저 저장'; badge.className = 'server-badge err'; }
+    else { badge.textContent = '📴 브라우저 저장 모드'; badge.className = 'server-badge off'; }
+  }
+  var st = $('#serverStatus');
+  if(st){
+    if(Server.status === 'on' && Server.on){
+      st.textContent = '연결됨 · ' + (Server.lastSync ? new Date(Server.lastSync).toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'}) + ' 동기화' : '방금 동기화');
+      st.className = 'hint ok';
+    } else if(Server.status === 'loading'){
+      st.textContent = '서버에 연결하는 중…';
+      st.className = 'hint';
+    } else if(Server.status === 'error'){
+      st.textContent = '연결 실패: ' + (Server.lastError || '주소와 배포 설정을 확인해 주세요.');
+      st.className = 'hint err';
+    } else {
+      st.textContent = '연결 안 됨 — 이 브라우저에만 저장돼요.';
+      st.className = 'hint';
+    }
+  }
+  var sd = $('#settingsDesc');
+  if(sd) sd.textContent = Server.on
+    ? '지금은 구글 시트 서버에 저장 중이라 모든 방문자가 같은 글·사진·음악을 봐요. JSON 백업은 이 브라우저에 있는 내용을 내려받는 거예요.'
+    : '작성한 글·사진·미니룸·BGM 목록은 이 브라우저에만 저장돼요. JSON으로 백업해 두면 다른 기기에서도 그대로 복원할 수 있어요.';
+  var inp = $('#serverUrlInput');
+  if(inp && document.activeElement !== inp) inp.value = serverUrl();
+  var note = $('#sideNote');
+  if(note) note.textContent = Server.on ? '글·사진이 구글 시트 서버에 저장돼 모든 방문자에게 보여요.' : '글·사진·미니룸은 이 브라우저에만 저장돼요.';
+  var foot = $('#footNote');
+  if(foot) foot.textContent = Server.on
+    ? 'hongpage v1 · 싸이월드 감성 미니홈피 · 구글 시트 서버 연결됨 ✦'
+    : 'hongpage v1 · 싸이월드 감성 미니홈피 · 데이터는 이 브라우저(localStorage)에만 저장됩니다 ✦';
+}
+
+var miniroomTimer = null;
+function pushMiniroom(delay){
+  if(!Server.on) return;
+  clearTimeout(miniroomTimer);
+  miniroomTimer = setTimeout(function(){
+    api('saveMiniroom', { miniroom: state.room }).catch(serverFail);
+  }, delay === undefined ? 700 : delay);
 }
 
 /* ================= 토스트 ================= */
@@ -1189,7 +1457,7 @@ var Player = {
   list: function(){
     var base = BGM_TRACKS.slice();
     state.bgm.custom.forEach(function(c, i){
-      base.push({id:'custom-'+i, title:c.name, emoji:'🎧', desc:'내가 추가한 곡', color:'linear-gradient(135deg,#efe6ff,#ffe8f2)', custom:true, src:c.src});
+      base.push({id:'custom-'+i, sid:c.id, title:c.name, emoji:'🎧', desc:c.desc || '내가 추가한 곡', color:'linear-gradient(135deg,#efe6ff,#ffe8f2)', custom:true, src:c.src});
     });
     state.tempTracks.forEach(function(c, i){
       base.push({id:'temp-'+i, title:c.name, emoji:'🎧', desc:'이번 접속에서만 재생', color:'linear-gradient(135deg,#e6f7ff,#eef7e6)', custom:true, temp:true, src:c.src});
@@ -1446,7 +1714,7 @@ function renderPhotos(){
       + '<span class="tape" aria-hidden="true"></span>'
       + (state.admin ? '<button type="button" class="ph-del" data-action="photo-del" data-id="'+esc(p.id)+'" aria-label="사진 삭제">삭제</button>' : '')
       + '<button type="button" class="ph-img-btn" data-action="photo-open" data-id="'+esc(p.id)+'" aria-label="'+esc(p.title)+' 크게 보기">'
-      + '<img class="ph-img" src="'+p.src+'" alt="'+esc(p.title)+'" loading="lazy">'
+      + '<img class="ph-img" src="'+p.src+'" data-fb="'+esc(p.srcFallback||'')+'" alt="'+esc(p.title)+'" loading="lazy">'
       + '</button>'
       + '<div class="ph-body">'
       + '<b class="ph-title">'+esc(p.title)+'</b>'
@@ -1575,7 +1843,7 @@ function renderJukebox(){
       + '<button type="button" class="t-play" data-action="track-play" data-track="'+i+'" aria-label="'+esc(t.title)+' 재생">'+(isCur&&Player.playing?ICON_PAUSE:ICON_PLAY)+'</button>'
       + '<div class="t-cover" style="background:'+(t.color||'#eef6fc')+'" aria-hidden="true">'+(t.emoji||'🎵')+'</div>'
       + '<div class="t-info"><b>'+esc(t.title)+'</b><span>'+esc(t.custom?(t.temp?'이번 접속에서만 재생':(t.desc||'내가 추가한 곡')):(t.desc||'직접 합성한 연주곡')+(t.bpm?' · '+t.bpm+' BPM':''))+'</span></div>'
-      + (t.custom ? '<button type="button" class="t-del" data-action="custom-del" data-idx="'+delIdx+'" data-temp="'+(isTemp?'1':'0')+'" aria-label="곡 삭제">✕</button>' : '<span class="t-loop">LOOP</span>')
+      + (t.custom ? '<button type="button" class="t-del" data-action="custom-del" data-idx="'+delIdx+'" data-sid="'+esc(t.sid||'')+'" data-temp="'+(isTemp?'1':'0')+'" aria-label="곡 삭제">✕</button>' : '<span class="t-loop">LOOP</span>')
       + '</li>';
   }).join('');
 }
@@ -1679,10 +1947,22 @@ function bind(){
   $('#moodChips').addEventListener('click', function(e){
     var b = e.target.closest('[data-mood]');
     if(!b) return;
-    state.mood = b.getAttribute('data-mood');
+    var pick = b.getAttribute('data-mood');
+    var label = (MOODS.filter(function(m){ return m.k===pick; })[0]||{label:''}).label;
+    if(Server.on){
+      if(!state.admin){ toast('오늘의 기분은 관리자만 바꿀 수 있어요.', 'warn'); return; }
+      api('saveMood', { mood: pick }).then(function(d){
+        state.mood = (d && d.mood) || pick;
+        save(KEYS.mood, state.mood);
+        renderMood(); renderRoom(); renderHomeNews();
+        toast('오늘의 기분을 「' + label + '」으로 바꿨어요.', 'ok');
+      }).catch(serverFail);
+      return;
+    }
+    state.mood = pick;
     save(KEYS.mood, state.mood);
     renderMood(); renderRoom(); renderHomeNews();
-    toast('오늘의 기분을 「' + (MOODS.filter(function(m){ return m.k===state.mood; })[0]||{label:''}).label + '」으로 바꿨어요.');
+    toast('오늘의 기분을 「' + label + '」으로 바꿨어요.');
   });
 
   /* 미니룸 테마 */
@@ -1693,6 +1973,7 @@ function bind(){
     state.room.theme = b.getAttribute('data-theme');
     save(KEYS.room, state.room);
     renderRoom();
+    pushMiniroom();
   });
 
   /* 미니룸 소품 추가 */
@@ -1707,6 +1988,7 @@ function bind(){
     state.room.props.push({k:k, x:x, y:y});
     save(KEYS.room, state.room);
     renderRoom();
+    pushMiniroom();
   });
 
   /* 미니룸 드래그 */
@@ -1738,6 +2020,7 @@ function bind(){
     drag.el.classList.remove('dragging');
     drag = null;
     save(KEYS.room, state.room);
+    pushMiniroom(0);
   }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
@@ -1749,6 +2032,7 @@ function bind(){
     state.room.props.splice(idx, 1);
     save(KEYS.room, state.room);
     renderRoom();
+    pushMiniroom(0);
     toast('소품을 치웠어요.');
   });
 
@@ -1759,6 +2043,16 @@ function bind(){
     var name = f.elements.name.value.trim();
     var text = f.elements.text.value.trim();
     if(!name || !text){ toast('닉네임과 한 줄 평을 적어 주세요.', 'warn'); return; }
+    if(Server.on){
+      api('addIlchon', { author:name, content:text }).then(function(d){
+        state.ilchon = d.ilchon || state.ilchon;
+        save(KEYS.ilchon, state.ilchon);
+        f.reset();
+        renderIlchon(); renderHomeNews();
+        toast('일촌평을 남겼어요 💬', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     state.ilchon.push({id:uid(), name:name, text:text, created:Date.now()});
     save(KEYS.ilchon, state.ilchon);
     f.reset();
@@ -1778,7 +2072,18 @@ function bind(){
     var name = $('#gbName').value.trim();
     var text = $('#gbText').value.trim();
     if(!name || !text){ toast('이름과 내용을 적어 주세요.', 'warn'); return; }
-    state.guestbook.push({id:uid(), name:name, icon:state.gbIcon, text:text, secret:$('#gbSecret').checked, reply:null, created:Date.now()});
+    var secret = $('#gbSecret').checked;
+    if(Server.on){
+      api('addGuestbook', { author:name, minimi:state.gbIcon, content:text, secret:secret }).then(function(d){
+        state.guestbook = (d.guestbook || []).map(normalizeGuestbook);
+        save(KEYS.guestbook, state.guestbook);
+        $('#gbText').value = ''; $('#gbSecret').checked = false;
+        renderGuestbook(); renderHomeNews();
+        toast('방명록을 남겼어요 📝', 'ok');
+      }).catch(serverFail);
+      return;
+    }
+    state.guestbook.push({id:uid(), name:name, icon:state.gbIcon, text:text, secret:secret, reply:null, created:Date.now()});
     save(KEYS.guestbook, state.guestbook);
     $('#gbText').value = ''; $('#gbSecret').checked = false;
     renderGuestbook(); renderHomeNews();
@@ -1791,6 +2096,16 @@ function bind(){
     var id = form.getAttribute('data-reply');
     var txt = form.elements.reply.value.trim();
     if(!txt) return;
+    if(Server.on){
+      api('replyGuestbook', { id:id, reply:txt }).then(function(d){
+        state.guestbook = (d.guestbook || []).map(normalizeGuestbook);
+        save(KEYS.guestbook, state.guestbook);
+        state.replyOpen = null;
+        renderGuestbook();
+        toast('답글을 남겼어요 ✦', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     state.guestbook.forEach(function(g){ if(g.id === id) g.reply = {text:txt, created:Date.now()}; });
     save(KEYS.guestbook, state.guestbook);
     state.replyOpen = null;
@@ -1802,15 +2117,7 @@ function bind(){
   $('#photoGrid').addEventListener('click', function(e){
     var b = e.target.closest('[data-action="photo-like"]');
     if(!b) return;
-    var id = b.getAttribute('data-id');
-    state.photos.forEach(function(p){
-      if(p.id === id){
-        p.liked = !p.liked;
-        p.likes = Math.max(0, (p.likes||0) + (p.liked ? 1 : -1));
-      }
-    });
-    save(KEYS.photos, state.photos);
-    renderPhotos();
+    toggleLike(b.getAttribute('data-id'));
   });
 
   /* 사진 댓글 */
@@ -1821,6 +2128,16 @@ function bind(){
     var name = e.target.elements.name.value.trim();
     var text = e.target.elements.text.value.trim();
     if(!name || !text) return;
+    if(Server.on){
+      api('commentPhoto', { id:p.id, name:name, text:text }).then(function(d){
+        state.photos = (d.photos || []).map(normalizePhoto);
+        save(KEYS.photos, state.photos);
+        e.target.elements.text.value = '';
+        renderPhotos(); openLightbox(p.id, true);
+        toast('댓글을 남겼어요 💬', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     p.comments = p.comments || [];
     p.comments.push({id:uid(), name:name, text:text, created:Date.now()});
     save(KEYS.photos, state.photos);
@@ -1842,9 +2159,33 @@ function bind(){
   });
 
   /* 관리자 PIN */
+  function pinReject(){
+    $('#pinErr').hidden = false;
+    var panel = $('#modalAdmin .modal-panel');
+    panel.classList.remove('shake'); void panel.offsetWidth; panel.classList.add('shake');
+    $('#pinInput').value = '';
+    $('#pinInput').focus();
+  }
   $('#pinForm').addEventListener('submit', function(e){
     e.preventDefault();
     var v = $('#pinInput').value.trim();
+    if(Server.on){
+      if(!v){ pinReject(); return; }
+      api('verifyAdmin', { pin:v }).then(function(d){
+        if(!d || !d.admin){ pinReject(); return; }
+        Server.pin = v;
+        state.admin = true;
+        closeModal('modalAdmin');
+        $('#pinInput').value = ''; $('#pinErr').hidden = true;
+        renderAll(); fillProfileEditor();
+        toast('관리자로 로그인했어요 🔓', 'ok');
+        serverBootstrap(false).catch(function(){ /* 비밀글 원문만 못 가져온 경우 */ });
+      }).catch(function(err){
+        if(/비밀번호/.test(err.message)) { pinReject(); return; }
+        serverFail(err);
+      });
+      return;
+    }
     if(v === '0629'){
       state.admin = true;
       closeModal('modalAdmin');
@@ -1853,11 +2194,7 @@ function bind(){
       renderAll(); fillProfileEditor();
       toast('관리자로 로그인했어요 🔓', 'ok');
     } else {
-      $('#pinErr').hidden = false;
-      var panel = $('#modalAdmin .modal-panel');
-      panel.classList.remove('shake'); void panel.offsetWidth; panel.classList.add('shake');
-      $('#pinInput').value = '';
-      $('#pinInput').focus();
+      pinReject();
     }
   });
   $('#modalAdmin').addEventListener('click', function(e){
@@ -1883,6 +2220,29 @@ function bind(){
     var f = e.target.files && e.target.files[0];
     if(!f) return;
     var nm = (f.name || '내 음악').replace(/\.[^.]+$/, '').slice(0, 60) || '내 음악';
+    var MAX = 3 * 1024 * 1024;
+    if(f.size > MAX){
+      toast('음악 파일은 3MB 이하만 올릴 수 있어요. 오디오 URL로 추가할 수도 있어요.', 'warn');
+      if($('#songHint')) $('#songHint').textContent = '3MB가 넘는 파일은 올릴 수 없어요. 짧은 곡을 골라 주세요.';
+      e.target.value = '';
+      return;
+    }
+    if(Server.on){
+      if(!state.admin){ toast('음악은 관리자만 올릴 수 있어요.', 'warn'); e.target.value = ''; return; }
+      var fr = new FileReader();
+      fr.onload = function(){
+        if($('#songHint')) $('#songHint').textContent = '서버에 올리는 중…';
+        api('addMusic', { title: nm, dataUrl: String(fr.result) }, { timeout: 120000 }).then(function(d){
+          applyMusic(d.music);
+          if($('#songHint')) $('#songHint').textContent = '올렸어요! 모든 방문자가 같이 들어요 🎧';
+          toast('주크박스에 「' + nm + '」을 올렸어요 🎧', 'ok');
+        }).catch(function(err){ serverFail(err); if($('#songHint')) $('#songHint').textContent = ''; });
+      };
+      fr.onerror = function(){ toast('음악 파일을 읽지 못했어요.', 'warn'); };
+      fr.readAsDataURL(f);
+      e.target.value = '';
+      return;
+    }
     if(f.size <= 2.5 * 1024 * 1024){
       var r = new FileReader();
       r.onload = function(){
@@ -1914,12 +2274,29 @@ function bind(){
     });
   });
 
+  /* 사진 주소 실패 시 썸네일 주소로 다시 시도 */
+  document.addEventListener('error', function(e){
+    var img = e.target;
+    if(!img || img.tagName !== 'IMG') return;
+    var fb = img.getAttribute('data-fb');
+    if(fb){ img.setAttribute('data-fb', ''); img.src = fb; }
+  }, true);
+
   /* 아바타 파일 */
   $('#edAvatarFile').addEventListener('change', function(e){
     var f = e.target.files && e.target.files[0];
     if(!f) return;
     resizeImage(f, 240, 240, function(dataUrl, err){
       if(!dataUrl){ toast(err || '이미지를 읽지 못했어요.', 'warn'); return; }
+      if(Server.on){
+        api('saveProfile', { avatarDataUrl: dataUrl }).then(function(d){
+          state.profile = normalizeProfile(d.profile);
+          save(KEYS.profile, state.profile);
+          renderProfile(); renderMood(); fillProfileEditor();
+          toast('아바타를 바꿨어요 🖼️', 'ok');
+        }).catch(serverFail);
+        return;
+      }
       state.profile.avatar = dataUrl;
       save(KEYS.profile, state.profile);
       renderProfile(); fillProfileEditor();
@@ -1968,12 +2345,61 @@ function handleAction(el, e){
   }
   if(act === 'admin-logout'){
     state.admin = false;
+    Server.pin = '';
     renderAll(); fillProfileEditor();
     toast('관리자에서 로그아웃했어요.');
+    if(Server.on){ serverBootstrap(false).catch(function(){}); }
     return;
   }
-  if(act === 'settings-open'){ openModal('modalSettings'); return; }
+  if(act === 'settings-open'){ openModal('modalSettings'); updateServerUI(); return; }
   if(act === 'modal-close'){ closeModal(el.getAttribute('data-modal')); return; }
+
+  if(act === 'server-save'){
+    var su = $('#serverUrlInput').value.trim();
+    if(!su){ toast('웹 앱 주소를 넣어 주세요. 연결을 끊으려면 「연결 해제」를 눌러요.', 'warn'); return; }
+    if(!/^https:\/\//i.test(su)){ toast('https://script.google.com/macros/s/…/exec 주소를 넣어 주세요.', 'warn'); return; }
+    try{ localStorage.setItem(SERVER_KEY, su); }catch(e){}
+    Server.url = su; Server.on = true; Server.pin = ''; Server.status = 'loading';
+    updateServerUI();
+    toast('구글 시트 서버에 연결하는 중…');
+    serverBootstrap(true).then(function(){
+      toast('구글 시트 서버에 연결했어요 ☁️', 'ok');
+      closeModal('modalSettings');
+    }).catch(function(err){
+      Server.on = false; Server.status = 'error'; Server.lastError = err.message;
+      updateServerUI(); serverFail(err);
+    });
+    return;
+  }
+  if(act === 'server-test'){
+    var tu = $('#serverUrlInput').value.trim() || serverUrl();
+    if(!tu){ toast('서버 주소를 먼저 넣어 주세요.', 'warn'); return; }
+    var prevUrl = Server.url || serverUrl();
+    Server.url = tu;
+    if($('#serverStatus')){ $('#serverStatus').textContent = '연결 확인 중…'; $('#serverStatus').className = 'hint'; }
+    api('ping', {}, { timeout: 20000 }).then(function(d){
+      Server.url = prevUrl;
+      if($('#serverStatus')){
+        $('#serverStatus').textContent = '연결 확인됨 · ' + (d.sheetName || '시트') + ' · ' + new Date().toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'});
+        $('#serverStatus').className = 'hint ok';
+      }
+      toast('서버 연결이 잘 돼요 ✦', 'ok');
+    }).catch(function(err){
+      Server.url = prevUrl;
+      if($('#serverStatus')){ $('#serverStatus').textContent = '연결 실패: ' + err.message; $('#serverStatus').className = 'hint err'; }
+      serverFail(err);
+    });
+    return;
+  }
+  if(act === 'server-clear'){
+    if(!window.confirm('구글 시트 서버 연결을 끊고 이 브라우저 저장 모드로 돌아갈까요?\n(서버에 저장된 글·사진은 그대로 남아 있어요)')) return;
+    try{ localStorage.removeItem(SERVER_KEY); }catch(e){}
+    Server.url = ''; Server.on = false; Server.pin = ''; Server.status = 'off';
+    updateServerUI();
+    toast('서버 연결을 끊었어요. 이 브라우저에 저장된 내용으로 보여요.');
+    renderAll(); fillProfileEditor();
+    return;
+  }
 
   if(act === 'export-json'){
     try{
@@ -1991,7 +2417,10 @@ function handleAction(el, e){
     return;
   }
   if(act === 'reset-all'){
-    if(!window.confirm('hongpage의 글·사진·미니룸 설정을 모두 지우고 처음 상태로 돌아갈까요?')) return;
+    var warn = Server.on
+      ? '이 브라우저에 저장된 내용만 지우고 화면을 새로 불러올까요?\n(구글 시트 서버의 글·사진은 그대로 남아 있어요)'
+      : 'hongpage의 글·사진·미니룸 설정을 모두 지우고 처음 상태로 돌아갈까요?';
+    if(!window.confirm(warn)) return;
     ALL_KEYS.forEach(function(k){ try{ localStorage.removeItem(k); }catch(err){} });
     toast('처음 상태로 되돌렸어요. 새로고침할게요.');
     setTimeout(function(){ location.reload(); }, 700);
@@ -2010,6 +2439,15 @@ function handleAction(el, e){
     return;
   }
   if(act === 'custom-del'){
+    var sid = el.getAttribute('data-sid');
+    if(Server.on && sid){
+      if(!state.admin){ toast('곡 삭제는 관리자만 할 수 있어요.', 'warn'); return; }
+      api('deleteMusic', { id:sid }).then(function(d){
+        applyMusic(d.music);
+        toast('곡을 지웠어요.');
+      }).catch(serverFail);
+      return;
+    }
     var ci = +el.getAttribute('data-idx');
     var isTempTrack = el.getAttribute('data-temp') === '1';
     var arr = isTempTrack ? state.tempTracks : state.bgm.custom;
@@ -2028,6 +2466,15 @@ function handleAction(el, e){
     if(!url){ toast('오디오 주소를 입력해 주세요.', 'warn'); return; }
     if(!/^https?:\/\//i.test(url)){ toast('http(s)로 시작하는 주소만 넣을 수 있어요.', 'warn'); return; }
     var nm = $('#songName').value.trim() || decodeURIComponent(url.split('/').pop() || '내 곡');
+    if(Server.on){
+      if(!state.admin){ toast('음악은 관리자만 추가할 수 있어요.', 'warn'); return; }
+      api('addMusic', { title:nm.slice(0,60), url:url }).then(function(d){
+        applyMusic(d.music);
+        $('#songUrl').value = ''; $('#songName').value = '';
+        toast('주크박스에 곡을 추가했어요 🎧', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     state.bgm.custom.push({name:nm.slice(0,60), src:url});
     save(KEYS.bgm, state.bgm);
     $('#songUrl').value = ''; $('#songName').value = '';
@@ -2038,6 +2485,15 @@ function handleAction(el, e){
 
   if(act === 'ilchon-del'){
     var iid = el.getAttribute('data-id');
+    if(Server.on){
+      api('deleteIlchon', { id:iid }).then(function(d){
+        state.ilchon = d.ilchon || [];
+        save(KEYS.ilchon, state.ilchon);
+        renderIlchon(); renderHomeNews();
+        toast('일촌평을 삭제했어요.');
+      }).catch(serverFail);
+      return;
+    }
     state.ilchon = state.ilchon.filter(function(x){ return x.id !== iid; });
     save(KEYS.ilchon, state.ilchon);
     renderIlchon(); renderHomeNews();
@@ -2047,6 +2503,15 @@ function handleAction(el, e){
 
   if(act === 'gb-del'){
     var gid = el.getAttribute('data-id');
+    if(Server.on){
+      api('deleteGuestbook', { id:gid }).then(function(d){
+        state.guestbook = (d.guestbook || []).map(normalizeGuestbook);
+        save(KEYS.guestbook, state.guestbook);
+        renderGuestbook(); renderHomeNews();
+        toast('방명록 글을 삭제했어요.');
+      }).catch(serverFail);
+      return;
+    }
     state.guestbook = state.guestbook.filter(function(x){ return x.id !== gid; });
     save(KEYS.guestbook, state.guestbook);
     renderGuestbook(); renderHomeNews();
@@ -2061,13 +2526,19 @@ function handleAction(el, e){
   }
 
   if(act === 'photo-open'){ openLightbox(el.getAttribute('data-id')); return; }
-  if(act === 'lb-like'){
-    var lp = state.photos.filter(function(x){ return x.id === state.lbId; })[0];
-    if(lp){ lp.liked = !lp.liked; lp.likes = Math.max(0, (lp.likes||0) + (lp.liked?1:-1)); save(KEYS.photos, state.photos); renderPhotos(); openLightbox(lp.id, true); }
-    return;
-  }
+  if(act === 'lb-like'){ toggleLike(state.lbId); return; }
   if(act === 'photo-del'){
     var pid = el.getAttribute('data-id');
+    if(Server.on){
+      if(!window.confirm('이 사진을 삭제할까요? (드라이브에 올린 사진 파일도 함께 휴지통으로 가요)')) return;
+      api('deletePhoto', { id:pid }).then(function(d){
+        state.photos = (d.photos || []).map(normalizePhoto);
+        save(KEYS.photos, state.photos);
+        renderPhotos(); renderHomeNews();
+        toast('사진을 삭제했어요.');
+      }).catch(serverFail);
+      return;
+    }
     state.photos = state.photos.filter(function(x){ return x.id !== pid; });
     save(KEYS.photos, state.photos);
     renderPhotos(); renderHomeNews();
@@ -2079,6 +2550,19 @@ function handleAction(el, e){
     if(!src){ toast('먼저 사진 파일을 골라 주세요.', 'warn'); return; }
     var title = ($('#photoTitle').value.trim() || '제목 없는 사진');
     var desc = $('#photoDesc').value.trim();
+    if(Server.on){
+      if(!state.admin){ toast('사진은 관리자만 올릴 수 있어요.', 'warn'); return; }
+      $('#photoAddHint').textContent = '서버에 올리는 중…';
+      api('addPhoto', { title:title.slice(0,40), desc:desc.slice(0,120), dataUrl: src }, { timeout: 120000 }).then(function(d){
+        state.photos = (d.photos || []).map(normalizePhoto);
+        save(KEYS.photos, state.photos);
+        state._pendingPhoto = null;
+        $('#photoFile').value = ''; $('#photoTitle').value = ''; $('#photoDesc').value = ''; $('#photoAddHint').textContent = '';
+        renderPhotos(); renderHomeNews();
+        toast('사진을 올렸어요 📷 모든 방문자가 볼 수 있어요.', 'ok');
+      }).catch(function(err){ $('#photoAddHint').textContent = ''; serverFail(err); });
+      return;
+    }
     state.photos.unshift({id:uid(), title:title.slice(0,40), desc:desc.slice(0,120), src:src, date:TODAY, likes:0, liked:false, comments:[], created:Date.now()});
     if(!save(KEYS.photos, state.photos)){ return; }
     state._pendingPhoto = null;
@@ -2118,6 +2602,16 @@ function handleAction(el, e){
   }
   if(act === 'diary-del'){
     var dd = el.getAttribute('data-id');
+    if(Server.on){
+      api('deleteDiary', { id:dd }).then(function(d){
+        state.diaries = (d.diaries || []).map(normalizeDiary);
+        save(KEYS.diaries, state.diaries);
+        if(state.editDiary === dd) resetDiaryEditor();
+        renderCalendar(); renderDiaryList(); renderHomeNews();
+        toast('일기를 삭제했어요.');
+      }).catch(serverFail);
+      return;
+    }
     state.diaries = state.diaries.filter(function(x){ return x.id !== dd; });
     save(KEYS.diaries, state.diaries);
     if(state.editDiary === dd) resetDiaryEditor();
@@ -2131,6 +2625,22 @@ function handleAction(el, e){
     var title = $('#dTitle').value.trim();
     var body = $('#dBody').value.trim();
     if(!title && !body){ toast('제목이나 내용을 적어 주세요.', 'warn'); return; }
+    if(Server.on){
+      if(!state.admin){ toast('일기는 관리자만 쓸 수 있어요.', 'warn'); return; }
+      var payload = { date:date, title:title, body:body, weather:$('#dWeather').value, mood:$('#dMood').value, secret:$('#dSecret').checked };
+      if(state.editDiary) payload.id = state.editDiary;
+      api('saveDiary', payload).then(function(d){
+        state.diaries = (d.diaries || []).map(normalizeDiary);
+        save(KEYS.diaries, state.diaries);
+        state.selDate = date;
+        var pd = parseD(date); state.cal.y = pd.getFullYear(); state.cal.m = pd.getMonth()+1;
+        var wasEdit = !!state.editDiary;
+        resetDiaryEditor();
+        renderCalendar(); renderDiaryList(); renderHomeNews();
+        toast(wasEdit ? '일기를 고쳤어요 ✏️' : '일기를 저장했어요 📖', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     if(state.editDiary){
       state.diaries.forEach(function(x){
         if(x.id === state.editDiary){
@@ -2143,11 +2653,11 @@ function handleAction(el, e){
     }
     save(KEYS.diaries, state.diaries);
     state.selDate = date;
-    var pd = parseD(date); state.cal.y = pd.getFullYear(); state.cal.m = pd.getMonth()+1;
-    var wasEdit = !!state.editDiary;
+    var pd2 = parseD(date); state.cal.y = pd2.getFullYear(); state.cal.m = pd2.getMonth()+1;
+    var wasEdit2 = !!state.editDiary;
     resetDiaryEditor();
     renderCalendar(); renderDiaryList(); renderHomeNews();
-    toast(wasEdit ? '일기를 고쳤어요 ✏️' : '일기를 저장했어요 📖', 'ok');
+    toast(wasEdit2 ? '일기를 고쳤어요 ✏️' : '일기를 저장했어요 📖', 'ok');
     return;
   }
 
@@ -2155,11 +2665,21 @@ function handleAction(el, e){
     state.room = {theme:'warm', props: DEFAULT_PROPS.map(function(x){ return {k:x.k, x:x.x, y:x.y}; })};
     save(KEYS.room, state.room);
     renderRoom();
+    pushMiniroom(0);
     toast('미니룸을 기본 배치로 되돌렸어요.');
     return;
   }
 
   if(act === 'avatar-default'){
+    if(Server.on){
+      api('saveProfile', { avatar: '' }).then(function(d){
+        state.profile = normalizeProfile(d.profile);
+        save(KEYS.profile, state.profile);
+        renderProfile(); renderMood(); fillProfileEditor();
+        toast('기본 아바타로 바꿨어요.', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     state.profile.avatar = '';
     save(KEYS.profile, state.profile);
     renderProfile(); renderMood(); fillProfileEditor();
@@ -2170,6 +2690,15 @@ function handleAction(el, e){
     var av = $('#edAvatarUrl').value.trim();
     if(!av){ toast('아바타 이미지 주소를 입력해 주세요.', 'warn'); return; }
     if(!/^(https?:\/\/|data:image\/)/i.test(av)){ toast('http(s) 이미지 주소나 data:image만 쓸 수 있어요.', 'warn'); return; }
+    if(Server.on){
+      api('saveProfile', { avatar: av }).then(function(d){
+        state.profile = normalizeProfile(d.profile);
+        save(KEYS.profile, state.profile);
+        renderProfile(); renderMood(); fillProfileEditor();
+        toast('아바타 이미지를 바꿨어요 🖼️', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     state.profile.avatar = av;
     save(KEYS.profile, state.profile);
     renderProfile(); renderMood(); fillProfileEditor();
@@ -2182,6 +2711,18 @@ function handleAction(el, e){
     if(!/^(https?:\/\/|data:image\/)/i.test(pu)){ toast('http(s) 이미지 주소만 넣을 수 있어요.', 'warn'); return; }
     var ptitle = ($('#photoTitle').value.trim() || '제목 없는 사진');
     var pdesc = $('#photoDesc').value.trim();
+    if(Server.on){
+      if(!state.admin){ toast('사진은 관리자만 올릴 수 있어요.', 'warn'); return; }
+      if(!/^https?:/i.test(pu)){ toast('서버 모드에서는 http(s) 주소로 올려 주세요.', 'warn'); return; }
+      api('addPhoto', { title:ptitle.slice(0,40), desc:pdesc.slice(0,120), imageUrl:pu }).then(function(d){
+        state.photos = (d.photos || []).map(normalizePhoto);
+        save(KEYS.photos, state.photos);
+        $('#photoUrl').value = ''; $('#photoTitle').value = ''; $('#photoDesc').value = '';
+        renderPhotos(); renderHomeNews();
+        toast('사진을 올렸어요 📷', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     state.photos.unshift({id:uid(), title:ptitle.slice(0,40), desc:pdesc.slice(0,120), src:pu, date:TODAY, likes:0, liked:false, comments:[], created:Date.now()});
     save(KEYS.photos, state.photos);
     $('#photoUrl').value = ''; $('#photoTitle').value = ''; $('#photoDesc').value = '';
@@ -2201,12 +2742,56 @@ function handleAction(el, e){
       var parts = l.split(/\s+/);
       return {icon:parts.shift(), title:parts.join(' ') || '', desc:''};
     }).filter(function(x){ return x.title; });
+    if(Server.on){
+      if(!state.admin){ toast('프로필은 관리자만 고칠 수 있어요.', 'warn'); return; }
+      api('saveProfile', { nick:nick, status:status, intro:intro, about:about, interests:(interests.length ? interests : state.profile.interests) }).then(function(d){
+        state.profile = normalizeProfile(d.profile);
+        save(KEYS.profile, state.profile);
+        renderProfile(); renderMood(); renderHomeNews(); fillProfileEditor();
+        toast('프로필을 저장했어요 ✨', 'ok');
+      }).catch(serverFail);
+      return;
+    }
     state.profile = {nick:nick.slice(0,20), status:status.slice(0,60), intro:intro.slice(0,90), about:about.slice(0,500), avatar:state.profile.avatar || '', interests:interests.length?interests:state.profile.interests};
     save(KEYS.profile, state.profile);
     renderProfile(); renderHomeNews(); fillProfileEditor();
     toast('프로필을 저장했어요 ✨', 'ok');
     return;
   }
+}
+
+/* ================= 좋아요 · 음악 반영 ================= */
+function toggleLike(id){
+  var p = state.photos.filter(function(x){ return x.id === id; })[0];
+  if(!p) return;
+  var next = !p.liked;
+  if(Server.on){
+    api('likePhoto', { id:id, delta: next ? 1 : -1 }).then(function(d){
+      setLiked(id, next);
+      state.photos = (d.photos || []).map(normalizePhoto);
+      save(KEYS.photos, state.photos);
+      renderPhotos();
+      if(state.lbId === id && !$('#modalPhoto').hidden) openLightbox(id, true);
+    }).catch(serverFail);
+    return;
+  }
+  p.liked = next;
+  p.likes = Math.max(0, (p.likes||0) + (next ? 1 : -1));
+  save(KEYS.photos, state.photos);
+  renderPhotos();
+  if(state.lbId === id && !$('#modalPhoto').hidden) openLightbox(id, true);
+}
+
+function applyMusic(list){
+  if(!Array.isArray(list)) return;
+  state.bgm = {
+    index: state.bgm.index || 0,
+    volume: (typeof state.bgm.volume === 'number') ? state.bgm.volume : 55,
+    custom: list.map(function(m){ return { id:m.id, name:m.name || '내 음악', src:m.src, desc:m.artist || '' }; })
+  };
+  save(KEYS.bgm, state.bgm);
+  if(state.bgm.index >= Player.list().length) state.bgm.index = 0;
+  renderJukebox(); renderPlayer();
 }
 
 /* ================= 사진 라이트박스 ================= */
@@ -2216,6 +2801,7 @@ function openLightbox(id, keep){
   state.lbId = id;
   $('#lbTitle').textContent = p.title || '';
   $('#lbImg').src = p.src;
+  $('#lbImg').dataset.fb = p.srcFallback || '';
   $('#lbImg').alt = p.title || '사진';
   $('#lbDesc').textContent = p.desc || '';
   $('#lbDate').textContent = dateLabel(p.date);
@@ -2233,15 +2819,35 @@ function openLightbox(id, keep){
 /* ================= 시작 ================= */
 function boot(){
   initState();
-  initVisits();
+  Server.url = serverUrl();
+  Server.on = !!Server.url;
+  if(Server.on){
+    var cachedVisits = load(KEYS.visits, null);
+    if(cachedVisits && cachedVisits.date === TODAY) showCounts(cachedVisits);
+    else showCounts({today:0, total:(cachedVisits && cachedVisits.total) || 0});
+    Server.status = 'loading';
+  } else {
+    initVisits();
+  }
   renderAll();
   fillProfileEditor();
   renderGbIcons();
   resetDiaryEditor();
   bind();
+  updateServerUI();
+  if(Server.on && $('#songHint')) $('#songHint').textContent = '관리자만 올릴 수 있어요 · 3MB 이하 MP3는 모든 방문자가 같이 들어요.';
 
   var hash = (location.hash || '').replace('#','');
   if(hash && document.getElementById('page-' + hash)) showTab(hash, false);
+
+  if(Server.on){
+    serverBootstrap(true).catch(function(err){
+      Server.on = false; Server.status = 'error'; Server.lastError = err.message;
+      updateServerUI();
+      toast('구글 시트 서버에 연결하지 못해 이 브라우저 저장 모드로 열었어요.', 'warn');
+      renderAll(); fillProfileEditor();
+    });
+  }
 }
 /* adminBtn: 로그아웃 처리 (캡처 단계에서 처리 후 기본 동작 차단) */
 document.addEventListener('click', function(e){
@@ -2251,8 +2857,10 @@ document.addEventListener('click', function(e){
     e.preventDefault();
     e.stopPropagation();
     state.admin = false;
+    Server.pin = '';
     renderAll(); fillProfileEditor();
     toast('관리자에서 로그아웃했어요.');
+    if(Server.on){ serverBootstrap(false).catch(function(){}); }
   }
 }, true);
 
