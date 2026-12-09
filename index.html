@@ -1590,6 +1590,7 @@ var Player = {
           var now = self.current();
           if(!now || now.id !== t.id){ return; }        /* 그 사이 다른 곡을 골랐다 */
           self.loading = false;
+          if(!self.playing){ renderPlayer(); renderJukebox(); return; }   /* 불러오는 중에 일시정지 */
           a.src = src;
           a.volume = Math.max(0, Math.min(1, (state.bgm.volume||55)/100));
           var pr = a.play();
