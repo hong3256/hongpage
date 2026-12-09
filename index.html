@@ -280,6 +280,8 @@ body.is-admin .prop{cursor:grab}
 .track.current{background:#fff6fa;border-color:#f3ccda}
 .t-play{width:27px;height:27px;border-radius:50%;border:1.5px solid #cfe5f4;background:#fff;color:#5d8db3;font-size:9px;cursor:pointer;flex:none;display:grid;place-items:center;padding:0}
 .track.current .t-play{background:#ffe4ee;border-color:#f2b3c7;color:#c4547a}
+.track.is-loading .t-play{animation:spin .9s linear infinite;border-top-color:#fff0f6}
+@keyframes spin{to{transform:rotate(360deg)}}
 .t-cover{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:15px;flex:none;border:1px solid rgba(0,0,0,.06)}
 .t-info{min-width:0;flex:1}
 .t-info b{display:block;font-size:12px;color:#476b8b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1500,8 +1502,63 @@ var AudioEngine = (function(){
 var ICON_PLAY = '<svg viewBox="0 0 16 16" width="9" height="9" aria-hidden="true"><path d="M4.5 2 L13 8 L4.5 14 Z" fill="currentColor"/></svg>';
 var ICON_PAUSE = '<svg viewBox="0 0 16 16" width="9" height="9" aria-hidden="true"><rect x="4" y="2.5" width="3" height="11" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" fill="currentColor"/></svg>';
 
+/* ---- 드라이브 음악 주소 도우미 --------------------------------------
+   구글 드라이브 내려받기 주소(drive.google.com/uc?… , drive.usercontent.google.com/download?…)
+   는 다른 사이트에서 열면 브라우저가 막아요(교차 사이트 403 + cross-origin-resource-policy).
+   그래서 서버(Code.gs)의 action=media 로 파일을 받아 blob으로 만들어 재생합니다. */
+function driveFileIdOf(url){
+  var s = String(url || '');
+  if(!/^https?:\/\/(drive\.google\.com|drive\.usercontent\.google\.com)\//i.test(s)) return '';
+  var m = /[?&]id=([A-Za-z0-9_-]{10,})/.exec(s) || /\/d\/([A-Za-z0-9_-]{10,})/.exec(s);
+  return m ? m[1] : '';
+}
+function b64ToBlob(b64, mime){
+  var bin = atob(String(b64 || '').replace(/\s+/g, ''));
+  var n = bin.length, bytes = new Uint8Array(n);
+  for(var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+  try{ return new Blob([bytes], {type: mime || 'audio/mpeg'}); }
+  catch(e){ return new Blob([bytes.buffer], {type: mime || 'audio/mpeg'}); }
+}
+function audioFailMessage(err){
+  var m = String((err && err.message) || '');
+  if(/알 수 없는 요청/.test(m)) return '음악 서버(Code.gs)를 새 버전으로 배포하면 이 곡을 들을 수 있어요.';
+  if(/찾지 못했|주크박스에 올린/.test(m)) return m;
+  if(/늦|응답|연결/.test(m)) return '음악을 불러오는 데 오래 걸려요. 잠시 뒤 다시 눌러 주세요.';
+  return '이 곡을 불러오지 못했어요' + (m ? ' (' + m + ')' : '') + '. 잠시 뒤 다시 시도해 주세요.';
+}
+
 var Player = {
   playing:false,
+  loading:false,
+  _cache:{},
+  _pending:{},
+  /* 실제로 <audio>에 넣을 주소 — 드라이브 곡이면 서버에서 받아 blob URL로 바꾼다 */
+  srcFor: function(t){
+    var self = this;
+    if(!t || !t.custom || !t.src) return Promise.resolve(t ? t.src : '');
+    var id = driveFileIdOf(t.src);
+    if(!id) return Promise.resolve(t.src);
+    if(this._cache[id]) return Promise.resolve(this._cache[id]);
+    if(this._pending[id]) return this._pending[id];
+    var pr = jsonp({ action:'media', id:id }, 90000).then(function(d){
+      var data = (d && d.data) || d || {};
+      var b64 = data.base64 || '';
+      if(!b64) throw new Error('음악 데이터를 받지 못했어요.');
+      var url = URL.createObjectURL(b64ToBlob(b64, data.mime || 'audio/mpeg'));
+      self._cache[id] = url;
+      var keys = Object.keys(self._cache);      /* 메모리를 위해 최근 8곳만 보관 */
+      while(keys.length > 8){
+        var old = keys.shift();
+        if(old === id) continue;
+        try{ URL.revokeObjectURL(self._cache[old]); }catch(e){}
+        delete self._cache[old];
+      }
+      delete self._pending[id];
+      return url;
+    }).catch(function(err){ delete self._pending[id]; throw err; });
+    this._pending[id] = pr;
+    return pr;
+  },
   list: function(){
     var base = BGM_TRACKS.slice();
     state.bgm.custom.forEach(function(c, i){
@@ -1525,14 +1582,35 @@ var Player = {
       if(t.custom){
         AudioEngine.stop();
         var a = $('#audioEl');
-        a.src = t.src; a.volume = Math.max(0, Math.min(1, (state.bgm.volume||55)/100));
-        var pr = a.play();
-        if(pr && pr.catch){ pr.catch(function(){ self.playing = false; renderPlayer(); renderJukebox(); toast('이 곡을 재생할 수 없어요. 파일이나 URL을 확인해 주세요.', 'warn'); }); }
-      }else{
-        var a2 = $('#audioEl');
-        try{ a2.pause(); }catch(err){}
-        AudioEngine.play(t, (state.bgm.volume||55)/100);
+        try{ a.pause(); }catch(err){}
+        this.playing = true;
+        this.loading = true;
+        renderPlayer(); renderJukebox();
+        this.srcFor(t).then(function(src){
+          var now = self.current();
+          if(!now || now.id !== t.id){ return; }        /* 그 사이 다른 곡을 골랐다 */
+          self.loading = false;
+          a.src = src;
+          a.volume = Math.max(0, Math.min(1, (state.bgm.volume||55)/100));
+          var pr = a.play();
+          if(pr && pr.catch){
+            pr.catch(function(){
+              self.playing = false; self.loading = false; renderPlayer(); renderJukebox();
+              toast('이 곡을 재생할 수 없어요. 파일 형식을 확인해 주세요.', 'warn');
+            });
+          }
+          renderPlayer(); renderJukebox();
+        }).catch(function(err){
+          self.loading = false; self.playing = false;
+          renderPlayer(); renderJukebox();
+          toast(audioFailMessage(err), 'warn');
+        });
+        return;
       }
+      this.loading = false;
+      var a2 = $('#audioEl');
+      try{ a2.pause(); }catch(err){}
+      AudioEngine.play(t, (state.bgm.volume||55)/100);
       this.playing = true;
     }catch(err){
       this.playing = false;
@@ -1545,6 +1623,7 @@ var Player = {
     if(t && t.custom){ try{ $('#audioEl').pause(); }catch(err){} }
     else { AudioEngine.stop(); }
     this.playing = false;
+    this.loading = false;
     renderPlayer(); renderJukebox();
   },
   toggle: function(){ if(this.playing) this.pause(); else this.play(); },
@@ -1881,16 +1960,17 @@ function renderJukebox(){
   var cur = Player.current();
   $('#nowPlaying').innerHTML = '<div class="np-cover" style="background:'+((cur&&cur.color)||'#f6fbff')+'" aria-hidden="true">'+(cur?cur.emoji:'🎵')+'</div>'
     + '<div class="np-info"><b>'+esc(cur?cur.title:'')+'</b><span>'+esc(cur&&cur.desc?cur.desc:'직접 합성한 연주곡')+'</span></div>'
-    + '<span class="np-badge">'+(Player.playing?'재생 중 ♪':'일시정지')+'</span>';
+    + '<span class="np-badge">'+(Player.loading?'불러오는 중…':(Player.playing?'재생 중 ♪':'일시정지'))+'</span>';
   $('#trackList').innerHTML = list.map(function(t, i){
     var isCur = i === Player.index();
     var persistedEnd = BGM_TRACKS.length + state.bgm.custom.length;
     var delIdx = i < persistedEnd ? (i - BGM_TRACKS.length) : (i - persistedEnd);
     var isTemp = i >= persistedEnd;
-    return '<li class="track'+(isCur?' current':'')+'">'
-      + '<button type="button" class="t-play" data-action="track-play" data-track="'+i+'" aria-label="'+esc(t.title)+' 재생">'+(isCur&&Player.playing?ICON_PAUSE:ICON_PLAY)+'</button>'
+    var isLoading = isCur && Player.loading;
+    return '<li class="track'+(isCur?' current':'')+(isLoading?' is-loading':'')+'">'
+      + '<button type="button" class="t-play" data-action="track-play" data-track="'+i+'" aria-label="'+esc(t.title)+' 재생">'+(isCur&&Player.playing&&!isLoading?ICON_PAUSE:ICON_PLAY)+'</button>'
       + '<div class="t-cover" style="background:'+(t.color||'#eef6fc')+'" aria-hidden="true">'+(t.emoji||'🎵')+'</div>'
-      + '<div class="t-info"><b>'+esc(t.title)+'</b><span>'+esc(t.custom?(t.temp?'이번 접속에서만 재생':(t.desc||'내가 추가한 곡')):(t.desc||'직접 합성한 연주곡')+(t.bpm?' · '+t.bpm+' BPM':''))+'</span></div>'
+      + '<div class="t-info"><b>'+esc(t.title)+'</b><span>'+esc(isLoading?'불러오는 중…':(t.custom?(t.temp?'이번 접속에서만 재생':(t.desc||'내가 추가한 곡')):(t.desc||'직접 합성한 연주곡')+(t.bpm?' · '+t.bpm+' BPM':'')))+'</span></div>'
       + (t.custom ? '<button type="button" class="t-del" data-action="custom-del" data-idx="'+delIdx+'" data-sid="'+esc(t.sid||'')+'" data-temp="'+(isTemp?'1':'0')+'" aria-label="곡 삭제">✕</button>' : '<span class="t-loop">LOOP</span>')
       + '</li>';
   }).join('');
